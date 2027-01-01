@@ -39,15 +39,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 <div class="screen" id="start"><div class="card">
 <h1>Palov Chef 🐧🍚</h1>
 <p>Jonim, your penguin is cooking palov for two, and he needs your help.</p>
-<p>Add things in the right order, stir the qozon and look after the fire.</p>
+<p>Pick things in the right order, chop them, stir the qozon and look after the fire.</p>
 <button id="go">Start cooking</button></div></div>
 <div class="screen" id="end" hidden style="align-items:flex-start;background:none"><div class="card">
 <h1>Palov tayyor! 🍽️💖</h1><p id="msg" style="white-space:pre-line"></p><button id="again">Cook again</button></div></div>
 <script>
 // ✏️ Your note. Change the words between the backticks.
 const NOTE = `Hello my lovechik, your palov is ready. Saved you the best piece of meat. I love you so much <3
-
-Does the plov look better in this game, pookiem?`;
+I hope the plov looks better in this game, pookiem.`;
 
 const $=id=>document.getElementById(id), cv=$('c'), g=cv.getContext('2d');
 let W,H,S,GY;
@@ -85,6 +84,13 @@ function pick(k){
  const either=(k=='meat'||k=='onion')&&(want=='onion'||want=='meat');
  if(k=='candy'){beep(200,.25);return say('Candy in palov?! Noooo, pookiem 🙈')}
  if(k!=want&&!either){beep(200,.25);return say({oil:'The oil goes first, my love 💗'}[want]||'Not yet, babycham! Try another one 💗')}
+ const done=()=>add(k);
+ if(CUTS[k])return chop(k,done);
+ if(k=='spice')return crush(done);
+ if(k=='rice')return wash(done);
+ done();
+}
+function add(k){
  added.push(k);step++;say(yes[k]);chime();
  if(['onion','meat','carrot'].includes(k))return stir();
  if(k=='spice')return fire('Let the zirvak simmer. Keep the fire green!',6,shelf);
@@ -94,12 +100,69 @@ function pick(k){
 function stir(){mode='stir';stirred=0;drag=null;task('Stir! Draw circles on the qozon 🥄');$('tray').innerHTML=''}
 function cover(){mode='wait';task('Now the rice needs its lid');button('Put the lid on',()=>{mode='steam';steam=0;$('tray').innerHTML='';task('Steaming… no peeking, jonim 🤫');chime()})}
 function serve(){mode='done';$('bar').hidden=true;$('pop').classList.remove('on');pop=0;[523,659,784,1047].forEach((f,i)=>beep(f,.3,i*.14));setTimeout(()=>{if(mode!='done')return;$('msg').textContent=NOTE;$('end').hidden=false},1500)}
-function start(){$('start').hidden=$('end').hidden=true;$('bar').hidden=false;step=0;added=[];heat=.1;sparks=[];say('Let\'s cook, my love! 🐧',2);chime();fire('Light the fire until it is in the green',1.5,shelf)}
+function start(){$('start').hidden=$('end').hidden=true;$('bar').hidden=false;step=0;added=[];prep=null;heat=.1;sparks=[];say('Let\'s cook, my love! 🐧',2);chime();fire('Light the fire until it is in the green',1.5,shelf)}
 $('go').onclick=$('again').onclick=start;
 
+// prep work: chopping, crushing zira, washing rice
+const CUTS={onion:[-60,-30,0,30,60],meat:[-48,-16,16,48],carrot:[-75,-45,-15,15,45,75]};
+let prep=null;
+const BY=()=>H*.5;
+function begin(m,k,done,text){mode=m;prep={k,done,n:0,err:0,start:null,last:null,knife:0,x:0,wait:0};$('tray').innerHTML='';task(text)}
+function chop(k,done){begin('chop',k,done,'Swipe down along the dotted line 🔪');if(k=='onion')say('Careful, onions make penguins cry 🥲',1.8)}
+function crush(done){begin('crush','spice',done,'Tap to crush the garlic and zira 🧄')}
+function wash(done){begin('wash','rice',done,'Rub the rice until the water is clear 💧')}
+function finishPrep(){prep.wait=.7}
+function cut(x0,y0,x1,y1){
+ const cuts=CUTS[prep.k],y=BY();
+ if(y1-y0<60||y0>y+20||y1<y-20)return;
+ const x=x0+(x1-x0)*Math.max(0,Math.min(1,(y-y0)/(y1-y0))),d=Math.abs(x-(W/2+cuts[prep.n]));
+ if(d>28){beep(200,.15);return say('Closer to the line, pookiem!',1)}
+ prep.err+=d;prep.n++;prep.knife=.18;prep.x=W/2+cuts[prep.n-1];beep(500+prep.n*60,.07);
+ if(prep.n==cuts.length){const e=prep.err/prep.n;say(e<8?'Chef level chopping, my love! 🔪':'Nicely chopped, babycham! 🔪',1.4);finishPrep()}
+}
+function food(k){
+ if(k=='onion'){ell(0,0,80,62,'#d9a441');ell(0,2,72,55,'#fbefd0');for(const q of [54,38,22,8])line('#e0c98f',2.5,()=>g.ellipse(0,4,q,q*.78,0,0,7));shape('#d9a441',()=>{g.moveTo(-14,-58);g.quadraticCurveTo(0,-92,14,-58)})}
+ else if(k=='meat'){shape('#c4424a',()=>{g.moveTo(-82,-14);g.bezierCurveTo(-76,-62,-20,-44,16,-54);g.bezierCurveTo(68,-66,92,-20,78,18);g.bezierCurveTo(66,60,18,44,-22,54);g.bezierCurveTo(-68,62,-90,24,-82,-14)});line('#f6d9d0',6,()=>{g.moveTo(-60,-12);g.bezierCurveTo(-30,-34,0,6,34,-16);g.moveTo(-40,26);g.quadraticCurveTo(-8,8,24,28)});ell(46,14,14,11,'#f6d9d0')}
+ else for(const dy of [-24,24]){shape('#f07a1c',()=>{g.moveTo(-100,dy-21);g.quadraticCurveTo(-110,dy,-100,dy+21);g.quadraticCurveTo(20,dy+16,108,dy);g.quadraticCurveTo(20,dy-16,-100,dy-21)});for(let i=-70;i<70;i+=34)line('#c85f10',2,()=>{g.moveTo(i,dy-10);g.lineTo(i+6,dy+2)});line('#4d8b3f',6,()=>{g.moveTo(-102,dy);g.lineTo(-126,dy-14);g.moveTo(-102,dy);g.lineTo(-128,dy+6)})}
+}
+function drawPrep(){
+ const x=W/2,y=BY();
+ rect(0,0,W,H,'#3a1f1acc');
+ if(mode=='chop'){
+  shape('#00000033',()=>g.roundRect(x-172,y-108,344,240,28));shape('#c9925f',()=>g.roundRect(x-172,y-120,344,240,28));shape('#dca872',()=>g.roundRect(x-158,y-106,316,212,20));
+  for(let i=-80;i<=80;i+=40)line('#c9925f',2,()=>{g.moveTo(x-140,y+i);g.quadraticCurveTo(x,y+i+8,x+140,y+i-2)});
+  const cuts=CUTS[prep.k],done=cuts.slice(0,prep.n),edges=[-150,...done,150];
+  for(let i=0;i<edges.length-1;i++){g.save();g.translate(x+(i-done.length/2)*9,y);g.beginPath();g.rect(edges[i],-110,edges[i+1]-edges[i],220);g.clip();food(prep.k);g.restore()}
+  if(prep.n<cuts.length){const cx=x+cuts[prep.n]+(prep.n/2)*9;g.setLineDash([8,9]);line('#fff',4,()=>{g.moveTo(cx,y-96);g.lineTo(cx,y+92)});g.setLineDash([]);const k=(t*1.3)%1;g.globalAlpha=1-k;g.font='30px system-ui';g.textAlign='center';g.fillText('👇',cx,y-100+k*36);g.globalAlpha=1}
+  if(prep.knife>0){const ky=y+70-prep.knife*600;shape('#e6e9f2',()=>{g.moveTo(prep.x,ky-90);g.quadraticCurveTo(prep.x+34,ky-20,prep.x,ky+20)});rect(prep.x-7,ky-140,14,52,'#5a3a28')}
+ }
+ if(mode=='crush'){
+  for(let i=0;i<5;i++){const a=i*1.26,m=Math.min(1,prep.n/8);if(m<1)ell(x+Math.cos(a)*34,y-6+Math.sin(a)*14,19*(1-m*.6),14*(1-m*.7),'#f6ecd8',a)}
+  for(let i=0;i<prep.n*9;i++)ell(x-60+rnd(i)*120,y-14+rnd(i+40)*30,3,1.6,i%3?'#6b4420':'#f6ecd8',i);
+  shape('#8a5a3c',()=>{g.moveTo(x-100,y);g.bezierCurveTo(x-86,y+105,x+86,y+105,x+100,y)});line('#b07a52',10,()=>g.ellipse(x,y,100,30,0,0,Math.PI));
+  const py=y-70+prep.knife*260;line('#d7a86e',24,()=>{g.moveTo(x+6,py);g.lineTo(x+64,py-110)});ell(x+6,py,19,17,'#d7a86e');
+ }
+ if(mode=='wash'){
+  const m=Math.min(1,prep.n/2600);
+  shape('#1f3f8f',()=>{g.moveTo(x-140,y);g.bezierCurveTo(x-120,y+140,x+120,y+140,x+140,y)});ell(x,y,140,52,'#fdfdff');ell(x,y+4,126,42,`rgb(${235-110*m},${232-30*m},${220+25*m})`);
+  for(let i=0;i<170;i++){const a=rnd(i)*6.283+prep.n*.004,q=Math.sqrt(rnd(i+300));ell(x+Math.cos(a)*q*112,y+8+Math.sin(a)*q*32,5,2,'#fffdf2',a)}
+  if(prep.last)ell(prep.last[0],prep.last[1],26,19,'#f2a65a');
+  rect(x-121,y+112,242,19,'#fff6f0');rect(x-116,y+116,232*m,11,'#5fb7e5');
+ }
+}
+
 const pot=()=>({x:W/2+40,y:GY-55});
-cv.addEventListener('pointerdown',e=>{e.preventDefault();drag=null;move(e)});
-cv.addEventListener('pointermove',move);addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
+const at=e=>[e.clientX/S,e.clientY/S];
+cv.addEventListener('pointerdown',e=>{e.preventDefault();drag=null;
+ if(prep&&!prep.wait){prep.start=prep.last=at(e);if(mode=='crush'){prep.n++;prep.knife=.18;beep(160+prep.n*20,.08);if(prep.n>=8){say('Smells amazing, plichi pluchim! 🌿',1.4);finishPrep()}}}
+ move(e)});
+cv.addEventListener('pointermove',e=>{
+ if(prep&&!prep.wait&&prep.start){const q=at(e);
+  if(mode=='chop'&&q[1]-prep.start[1]>110){cut(...prep.start,...q);prep.start=null}
+  if(mode=='wash'){const before=prep.n;prep.n+=Math.min(60,Math.hypot(q[0]-prep.last[0],q[1]-prep.last[1]));prep.last=q;if((before/650|0)!=(prep.n/650|0))beep(300+Math.random()*200,.1);if(prep.n>=2600){say('Sparkling clean, cutiepatootie! ✨',1.4);finishPrep()}}}
+ move(e)});
+addEventListener('pointerup',e=>{drag=null;if(prep&&prep.start&&mode=='chop'&&!prep.wait)cut(...prep.start,...at(e));if(prep)prep.start=null});
+addEventListener('pointercancel',()=>{drag=null;if(prep)prep.start=null});
 function move(e){
  if(mode!='stir'||!(e.buttons||e.pointerType=='touch'))return;
  const p=pot(),x=e.clientX/S-p.x,y=e.clientY/S-p.y;if(Math.hypot(x,y)>170)return;
@@ -115,6 +178,7 @@ function update(dt){
  if(mode=='done'&&Math.random()<dt*3)burst(Math.random()*W,H*(.1+Math.random()*.3));
  if(mode=='fire'){heat=Math.max(0,heat-dt*.17);if(heat>.45&&heat<.8)good+=dt;if(heat>.9&&pop<=0)say('Too hot, pookiem! Let it cool 🔥',1.2);if(good>=after.secs){chime();mode='pick';after.next()}}
  if(mode=='steam'){steam+=dt;if(steam>5)serve()}
+ if(prep){prep.knife=Math.max(0,prep.knife-dt);if(prep.wait&&(prep.wait-=dt)<=0){const d=prep.done;prep=null;mode='pick';d()}}
 }
 const flakes=Array.from({length:50},()=>[Math.random(),Math.random(),1+Math.random()*2]);
 function penguin(x,y,s=1.5,girl=false,flip=false){
@@ -229,6 +293,7 @@ function draw(){
   // heat gauge
   if(mode=='fire'){const gx=W/2-120,gy=GY+96;rect(gx-6,gy-6,252,30,'#fff6f0');rect(gx,gy,240,18,'#d9d3e8');rect(gx+240*.45,gy,240*.35,18,'#7fd17f');rect(gx+240*.8,gy,240*.2,18,'#ff8a70');rect(gx+240*heat-3,gy-10,6,38,'#4a2f45');rect(gx,gy+28,240*Math.min(1,good/after.secs),7,'#ff6f95')}
  }
+ if(prep)drawPrep();
  for(const s of sparks){g.globalAlpha=Math.min(1,s.life);ell(s.x,s.y,3,3,s.c)}g.globalAlpha=1;
 }
 let last=performance.now();(function loop(now){const dt=Math.min(.033,Math.max(0,(now-last)/1000));last=now;update(dt);draw();requestAnimationFrame(loop)})(last);
